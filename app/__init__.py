@@ -20,6 +20,7 @@ from prometheus_flask_exporter import PrometheusMetrics
 from config import config
 from app.models import db, User
 from app.auth.oauth import init_oauth
+from app.access_log import init_access_logging
 
 
 # Initialize Flask-Login
@@ -31,8 +32,25 @@ login_manager.login_message_category = 'info'
 # Initialize Flask-WTF CSRF protection (Requirement 10.1)
 csrf = CSRFProtect()
 
-# Initialize Prometheus metrics with path labels
-metrics = PrometheusMetrics.for_app_factory(default_labels={'app': 'flask-auth'})
+# Known paths to track individually (others grouped as "other")
+KNOWN_PATHS = {
+    '/', '/auth/login', '/auth/register', '/auth/logout',
+    '/auth/oauth/google', '/auth/oauth/google/callback',
+    '/auth/oauth/github', '/auth/oauth/github/callback',
+    '/dashboard', '/admin/users', '/metrics'
+}
+
+def group_path(path):
+    """Group unknown paths to prevent cardinality explosion from scanners."""
+    if path in KNOWN_PATHS or path.startswith('/admin/users/'):
+        return path
+    return 'other'
+
+# Initialize Prometheus metrics - group paths to prevent cardinality explosion
+metrics = PrometheusMetrics.for_app_factory(
+    default_labels={'app': 'flask-auth'},
+    group_by_endpoint=True  # Group by endpoint name instead of full path
+)
 metrics.info('flask_app_info', 'Flask Auth application info', version='1.0.0')
 
 
@@ -121,6 +139,9 @@ def create_app(config_name: str = 'development') -> Flask:
     
     # Register blueprints
     _register_blueprints(app)
+    
+    # Initialize access logging (logs to /data/access.log and stdout)
+    init_access_logging(app)
     
     # Create database tables within app context
     with app.app_context():
