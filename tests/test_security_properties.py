@@ -80,12 +80,15 @@ class TestSecurityProperties:
         
         **Validates: Requirements 10.1**
         """
-        # Create app with development config (CSRF enabled)
-        dev_app = create_app('development')
-        
+        # Use the in-memory testing config so this test can never touch a
+        # real database file (the development config points at instance/dev.db
+        # and the drop_all below would wipe it). Re-enable CSRF explicitly.
+        dev_app = create_app('testing')
+        dev_app.config['WTF_CSRF_ENABLED'] = True
+
         with dev_app.app_context():
             db.create_all()
-            
+
             with dev_app.test_client() as client:
                 # Get login page
                 response = client.get('/auth/login')

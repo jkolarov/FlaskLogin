@@ -13,7 +13,15 @@ from app.models import db, User
 def app():
     """Create and configure a test application instance."""
     app = create_app('testing')
-    
+
+    # Teardown drops all tables: refuse to run against anything but the
+    # in-memory test database, so a misconfigured fixture can never wipe
+    # a real database file (e.g. instance/dev.db).
+    assert ':memory:' in app.config['SQLALCHEMY_DATABASE_URI'], (
+        'Tests must use the in-memory database, got: '
+        + app.config['SQLALCHEMY_DATABASE_URI']
+    )
+
     with app.app_context():
         db.create_all()
         yield app
