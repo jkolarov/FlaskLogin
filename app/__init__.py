@@ -11,7 +11,9 @@ Requirements addressed:
 - 3.1: OAuth provider configuration for redirect capability
 """
 
-from flask import Flask, request
+import os
+
+from flask import Flask, flash, redirect, request
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -137,6 +139,16 @@ def create_app(config_name: str = 'development') -> Flask:
     # Initialize OAuth providers (Requirement 3.1)
     init_oauth(app)
     
+    # Configure upload folder for card images
+    app.config['UPLOAD_FOLDER'] = os.path.join(app.instance_path, 'uploads', 'card_images')
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+    
+    # 413 error handler for file too large
+    @app.errorhandler(413)
+    def request_entity_too_large(error):
+        flash('File too large. Maximum size is 5 MB.', 'error')
+        return redirect(request.url)
+    
     # Register blueprints
     _register_blueprints(app)
     
@@ -166,8 +178,12 @@ def _register_blueprints(app: Flask) -> None:
     from app.auth import auth_bp
     from app.admin import admin_bp
     from app.main import main_bp
+    from app.cards import cards_bp
+    from app.chat import chat_bp
     
     # Register blueprints with the application
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(main_bp)
+    app.register_blueprint(cards_bp)
+    app.register_blueprint(chat_bp)

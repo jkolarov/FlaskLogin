@@ -1,14 +1,44 @@
 # Flask Auth Skeleton - Docker Compose Configuration
 # Requirements: 8.2 - THE System SHALL include a docker-compose.yml that orchestrates the application services
-# Requirements: 8.5 - THE System SHALL persist SQLite data using Docker volumes
 
 services:
+  # PostgreSQL Database Service
+  postgres:
+    image: postgres:16-alpine
+    container_name: flask-auth-postgres
+    
+    # Environment variables for PostgreSQL initialization
+    environment:
+      - POSTGRES_USER=flashcards
+      - POSTGRES_PASSWORD=flashcards
+      - POSTGRES_DB=flashcards
+    
+    # Persistent data volume
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    
+    # Health check using pg_isready
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flashcards -d flashcards"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    
+    # Restart policy
+    restart: unless-stopped
+
   # Flask Application Service
   flask-app:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: flask-auth-skeleton
+    
+    # Wait for PostgreSQL to be healthy before starting
+    depends_on:
+      postgres:
+        condition: service_healthy
     
     # Port mapping: host:container
     ports:
@@ -18,8 +48,6 @@ services:
     volumes:
       # Mount application code for development (hot reload)
       - .:/app
-      # Named volume for SQLite data persistence (Requirement 8.5)
-      - sqlite-data:/data
       # Exclude node_modules and other build artifacts
       - /app/__pycache__
       - /app/.pytest_cache
@@ -31,8 +59,8 @@ services:
       - FLASK_ENV=${FLASK_ENV:-development}
       - FLASK_DEBUG=${FLASK_DEBUG:-1}
       
-      # Database configuration - use Docker volume path
-      - DATABASE_URL=sqlite:////data/app.db
+      # Database configuration - PostgreSQL via Docker service
+      - DATABASE_URL=postgresql://flashcards:flashcards@postgres:5432/flashcards
       
       # OAuth provider credentials
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
@@ -70,7 +98,6 @@ services:
 
 # Named volumes for data persistence
 volumes:
-  # SQLite data volume (Requirement 8.5)
-  # This ensures database data persists across container restarts
-  sqlite-data:
+  # PostgreSQL data volume for persistent storage
+  postgres-data:
     driver: local

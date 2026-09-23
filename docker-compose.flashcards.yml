@@ -1,0 +1,142 @@
+# Flash Cards App - Docker Compose Configuration
+# Separate from the skeleton demo site
+#
+# TTS Engine Switching:
+#   Set TTS_ENGINE in .env to 'kokoro' or 'xtts', then:
+#     docker compose -f docker-compose.flashcards.yml --profile ${TTS_ENGINE:-kokoro} up -d
+#
+# AI Chat (Ollama):
+#   docker compose -f docker-compose.flashcards.yml --profile ollama up -d
+#   Then pull a model: docker exec flashcards-ollama ollama pull gemma4:e2b
+
+services:
+  # PostgreSQL Database Service
+  flashcards-postgres:
+    image: postgres:16-alpine
+    container_name: flashcards-postgres
+
+    environment:
+      - POSTGRES_USER=flashcards
+      - POSTGRES_PASSWORD=flashcards
+      - POSTGRES_DB=flashcards
+
+    volumes:
+      - flashcards-postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flashcards -d flashcards"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+  # Flask Flash Cards Application
+  flashcards-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: flashcards-app
+
+    depends_on:
+      flashcards-postgres:
+        condition: service_healthy
+
+    ports:
+      - "5002:5000"
+
+    volumes:
+      - .:/app
+      - /app/__pycache__
+      - /app/.pytest_cache
+
+    environment:
+      - SECRET_KEY=${SECRET_KEY:-dev-secret-key-change-in-production}
+      - FLASK_ENV=${FLASK_ENV:-development}
+      - FLASK_DEBUG=${FLASK_DEBUG:-1}
+      - DATABASE_URL=postgresql://flashcards:flashcards@flashcards-postgres:5432/flashcards
+      - FLASK_HOST=0.0.0.0
+      - FLASK_PORT=5000
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@example.com}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-changeme123}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      - TTS_ENGINE=${TTS_ENGINE:-kokoro}
+      - OLLAMA_URL=${OLLAMA_URL:-http://ollama:11434}
+
+    env_file:
+      - path: .env
+        required: false
+
+    restart: unless-stopped
+    command: ["python", "run.py"]
+
+  # Coqui XTTS Text-to-Speech Server (custom build)
+  xtts:
+    profiles: ["xtts"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tts
+    container_name: flashcards-xtts
+    ports:
+      - "8000:5002"
+    volumes:
+      - xtts-models:/root/.local/share/tts
+    environment:
+      - COQUI_TOS_AGREED=1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Kokoro TTS (Kokoro-FastAPI, pre-built GPU image)
+  kokoro:
+    profiles: ["kokoro"]
+    image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.2.4
+    container_name: flashcards-kokoro
+    ports:
+      - "8880:8880"
+    volumes:
+      - kokoro-models:/app/api/src/models
+    environment:
+      - USE_GPU=true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Ollama LLM server for AI chat
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama
+    container_name: flashcards-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  flashcards-postgres-data:
+    driver: local
+  xtts-models:
+    driver: local
+  kokoro-models:
+    driver: local
+  ollama-models:
+    driver: local

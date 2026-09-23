@@ -23,5 +23,8 @@ hypothesis>=6.100.0
 # Environment variables
 python-dotenv>=1.0.0
 
+# PostgreSQL driver
+psycopg2-binary>=2.9.9
+
 # Production server
 gunicorn>=21.0.0

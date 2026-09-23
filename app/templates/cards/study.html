@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}Study: {{ deck.name }}{% endblock %}
+{% block breadcrumb %}Study{% endblock %}
+
+{% block content %}
+<!-- Back Link -->
+<a href="{{ url_for('cards.deck_detail', deck_id=deck.id) }}" class="inline-flex items-center text-sm text-gray-400 hover:text-white mb-6 transition-colors">
+    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+    </svg>
+    Back to {{ deck.name }}
+</a>
+
+<!-- Page Header -->
+<div class="mb-6">
+    <h1 class="text-2xl font-semibold text-white">Study: {{ deck.name }}</h1>
+    <p class="text-sm text-gray-500 mt-1">{{ deck.language.name }} · {{ cards|length }} card{{ 's' if cards|length != 1 else '' }}</p>
+</div>
+
+{% if cards|length == 0 %}
+<!-- Empty Deck -->
+<div class="bg-card-bg border border-border-color rounded-xl p-12 text-center">
+    <svg class="w-12 h-12 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+    </svg>
+    <h3 class="text-lg font-medium text-white mb-2">This deck has no cards</h3>
+    <p class="text-sm text-gray-400 mb-6">Add some cards to this deck before studying.</p>
+    <a href="{{ url_for('cards.deck_detail', deck_id=deck.id) }}" class="inline-flex items-center px-4 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+        Back to Deck
+    </a>
+</div>
+{% else %}
+<!-- Study Area -->
+<div id="study-area">
+    <!-- Progress Bar -->
+    <div class="mb-6">
+        <div class="flex items-center justify-between text-sm text-gray-400 mb-2">
+            <span>Card <span id="current-index">1</span> of <span id="total-cards">{{ cards|length }}</span></span>
+            <span id="progress-percent">0%</span>
+        </div>
+        <div class="w-full bg-main-bg rounded-full h-2">
+            <div id="progress-bar" class="bg-accent h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <!-- Flash Card -->
+    <div id="flash-card" class="bg-card-bg border border-border-color rounded-xl p-8 min-h-[300px] flex flex-col items-center justify-center cursor-pointer select-none" onclick="flipCard()">
+        <p id="card-label" class="text-xs text-gray-500 uppercase tracking-wider mb-4">Front</p>
+        <img id="card-image" class="max-w-xs max-h-48 rounded-lg mb-4 hidden" alt="Card image">
+        <p id="card-text" class="text-xl text-white text-center max-w-lg leading-relaxed"></p>
+        <p id="flip-hint" class="text-xs text-gray-600 mt-8">Click to reveal answer</p>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex items-center justify-center space-x-4 mt-6">
+        <button id="btn-prev" onclick="prevCard()" class="px-4 py-2 bg-card-bg border border-border-color hover:border-gray-500 text-gray-300 hover:text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            Previous
+        </button>
+        <button id="btn-listen" onclick="speakCard()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors">
+            <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            </svg>
+            Listen
+        </button>
+        <button id="btn-next" onclick="nextCard()" class="px-6 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+            Next
+            <svg class="w-4 h-4 inline ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+            </svg>
+        </button>
+    </div>
+</div>
+
+<!-- Completion Message (hidden by default) -->
+<div id="completion-message" class="hidden">
+    <div class="bg-card-bg border border-border-color rounded-xl p-12 text-center">
+        <svg class="w-16 h-16 text-accent mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <h3 class="text-2xl font-semibold text-white mb-2">Study Complete!</h3>
+        <p class="text-sm text-gray-400 mb-6">You've reviewed all {{ cards|length }} card{{ 's' if cards|length != 1 else '' }} in this deck.</p>
+        <div class="flex items-center justify-center space-x-4">
+            <button onclick="restartStudy()" class="px-6 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+                Study Again
+            </button>
+            <a href="{{ url_for('cards.deck_detail', deck_id=deck.id) }}" class="px-6 py-2 bg-card-bg border border-border-color hover:border-gray-500 text-gray-300 hover:text-white text-sm font-medium rounded-lg transition-colors">
+                Back to Deck
+            </a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if cards|length > 0 %}
+<script>
+    var cards = {{ cards_json|safe }};
+    var currentIndex = 0;
+    var isFlipped = false;
+
+    // Fisher-Yates shuffle for random card order each session
+    function shuffle(array) {
+        for (var i = array.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var temp = array[i];
+            array[i] = array[j];
+            array[j] = temp;
+        }
+        return array;
+    }
+
+    shuffle(cards);
+
+    function showCard() {
+        var card = cards[currentIndex];
+        var imgEl = document.getElementById('card-image');
+        document.getElementById('card-text').textContent = card.front_text;
+        document.getElementById('card-label').textContent = 'Front';
+        document.getElementById('flip-hint').textContent = 'Click to reveal answer';
+        document.getElementById('flip-hint').classList.remove('hidden');
+        document.getElementById('current-index').textContent = currentIndex + 1;
+        isFlipped = false;
+
+        // Show image if present (shared for both sides)
+        if (card.image_url) {
+            imgEl.src = card.image_url;
+            imgEl.classList.remove('hidden');
+        } else {
+            imgEl.src = '';
+            imgEl.classList.add('hidden');
+        }
+
+        // Update progress
+        var progress = Math.round((currentIndex / cards.length) * 100);
+        document.getElementById('progress-bar').style.width = progress + '%';
+        document.getElementById('progress-percent').textContent = progress + '%';
+
+        // Update button states
+        document.getElementById('btn-prev').disabled = (currentIndex === 0);
+    }
+
+    function flipCard() {
+        if (cards.length === 0) return;
+        var card = cards[currentIndex];
+        var imgEl = document.getElementById('card-image');
+        if (!isFlipped) {
+            document.getElementById('card-text').textContent = card.back_text;
+            document.getElementById('card-label').textContent = 'Back';
+            document.getElementById('flip-hint').textContent = 'Click to show front';
+            // Image stays the same on both sides
+            isFlipped = true;
+        } else {
+            document.getElementById('card-text').textContent = card.front_text;
+            document.getElementById('card-label').textContent = 'Front';
+            document.getElementById('flip-hint').textContent = 'Click to reveal answer';
+            // Image stays the same on both sides
+            isFlipped = false;
+        }
+    }
+
+    function nextCard() {
+        if (currentIndex < cards.length - 1) {
+            currentIndex++;
+            showCard();
+        } else {
+            // Show completion
+            document.getElementById('study-area').classList.add('hidden');
+            document.getElementById('completion-message').classList.remove('hidden');
+            document.getElementById('progress-bar').style.width = '100%';
+            document.getElementById('progress-percent').textContent = '100%';
+        }
+    }
+
+    function prevCard() {
+        if (currentIndex > 0) {
+            currentIndex--;
+            showCard();
+        }
+    }
+
+    function restartStudy() {
+        shuffle(cards);
+        currentIndex = 0;
+        isFlipped = false;
+        document.getElementById('study-area').classList.remove('hidden');
+        document.getElementById('completion-message').classList.add('hidden');
+        showCard();
+    }
+
+    function speakCard() {
+        var card = cards[currentIndex];
+        var text = card.back_text;
+        var btn = document.getElementById('btn-listen');
+        btn.disabled = true;
+        btn.textContent = '...';
+
+        fetch('/cards/tts', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({text: text, card_id: card.id})
+        })
+        .then(function(response) {
+            if (!response.ok) throw new Error('TTS failed: ' + response.status);
+            return response.blob();
+        })
+        .then(function(blob) {
+            var audio = new Audio(URL.createObjectURL(blob));
+            audio.play();
+            resetListenBtn(btn);
+        })
+        .catch(function(err) {
+            console.error('TTS error:', err);
+            fallbackSpeak(text, btn);
+        });
+    }
+
+    function fallbackSpeak(text, btn) {
+        var utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'es-ES';
+        utterance.rate = 0.9;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utterance);
+        resetListenBtn(btn);
+    }
+
+    function resetListenBtn(btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg> Listen';
+    }
+
+    // Initialize
+    if (cards.length > 0) {
+        showCard();
+    }
+</script>
+{% endif %}
+{% endblock %}

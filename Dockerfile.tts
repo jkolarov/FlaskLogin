@@ -1,0 +1,23 @@
+FROM nvidia/cuda:12.2.2-runtime-ubuntu22.04
+
+# Install Python and system deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip python3-dev ffmpeg libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install PyTorch for CUDA 12.1 explicitly (compatible with driver 535)
+RUN pip3 install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+
+# Install Coqui TTS with compatible transformers version
+RUN pip3 install --no-cache-dir transformers==4.39.3
+RUN pip3 install --no-cache-dir TTS flask
+
+# Accept Coqui TOS
+ENV COQUI_TOS_AGREED=1
+
+WORKDIR /app
+COPY tts_server.py /app/tts_server.py
+
+EXPOSE 5002
+
+CMD ["python3", "/app/tts_server.py"]

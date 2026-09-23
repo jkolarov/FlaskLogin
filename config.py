@@ -43,7 +43,14 @@ class Config:
     GITHUB_CLIENT_ID = os.environ.get('GITHUB_CLIENT_ID')
     GITHUB_CLIENT_SECRET = os.environ.get('GITHUB_CLIENT_SECRET')
     
+    # Upload configuration
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB
+
+    # ElevenLabs TTS
+    ELEVENLABS_API_KEY = os.environ.get('ELEVENLABS_API_KEY', '')
+
     # Session configuration
+    SESSION_COOKIE_NAME = 'flashcards_session'
     SESSION_COOKIE_SECURE = False  # Set to True in production with HTTPS
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
@@ -54,9 +61,9 @@ class DevelopmentConfig(Config):
     
     DEBUG = True
     
-    # SQLite database path (Requirement 8.4)
+    # PostgreSQL database URI (Requirement 8.4)
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
-        'sqlite:///dev.db'
+        'postgresql://flashcards:flashcards@localhost:5432/flashcards'
     
     # Development-specific settings
     TEMPLATES_AUTO_RELOAD = True
@@ -67,9 +74,9 @@ class ProductionConfig(Config):
     
     DEBUG = False
     
-    # SQLite database path (Requirement 8.4)
+    # PostgreSQL database URI (Requirement 8.4)
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
-        'sqlite:///prod.db'
+        'postgresql://flashcards:flashcards@localhost:5432/flashcards'
     
     # Production security settings
     SESSION_COOKIE_SECURE = True  # Requires HTTPS

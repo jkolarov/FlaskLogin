@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+
+{% block title %}Chat{% endblock %}
+{% block breadcrumb %}AI Chat{% endblock %}
+
+{% block content %}
+<div class="flex h-[calc(100vh-8rem)] -m-6">
+    <!-- Conversation List (left panel) -->
+    <div class="w-72 border-r border-border-color flex flex-col bg-sidebar/50">
+        <div class="p-3 border-b border-border-color">
+            <button id="btn-new-chat" class="w-full px-3 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+                + New Conversation
+            </button>
+        </div>
+        <div class="p-3 border-b border-border-color">
+            <a href="{{ url_for('chat.placement_test') }}" class="block w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors text-center">
+                🎯 Placement Test
+            </a>
+        </div>
+        <div class="flex-1 overflow-y-auto">
+            {% for conv in conversations %}
+            <a href="{{ url_for('chat.conversation', conversation_id=conv.id) }}"
+               class="block px-3 py-3 border-b border-border-color hover:bg-card-bg transition-colors {% if active_conversation and active_conversation.id == conv.id %}bg-card-bg{% endif %}">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs px-1.5 py-0.5 rounded font-medium
+                        {% if conv.mode == 'free' %}bg-green-900/50 text-green-300
+                        {% elif conv.mode == 'scenario' %}bg-purple-900/50 text-purple-300
+                        {% elif conv.mode == 'deck' %}bg-blue-900/50 text-blue-300
+                        {% elif conv.mode == 'placement' %}bg-yellow-900/50 text-yellow-300
+                        {% endif %}">{{ conv.mode }}</span>
+                    <span class="text-xs text-gray-500">{{ conv.cefr_level }}</span>
+                </div>
+                <p class="text-sm text-white truncate">{{ conv.title or 'New conversation' }}</p>
+                <p class="text-xs text-gray-500 mt-0.5">{{ conv.updated_at.strftime('%b %d, %H:%M') }}</p>
+            </a>
+            {% else %}
+            <div class="p-4 text-center text-sm text-gray-500">
+                No conversations yet.<br>Start one above!
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Chat Area (right panel) -->
+    <div class="flex-1 flex flex-col">
+        {% if active_conversation %}
+        <!-- Messages -->
+        <div id="messages" class="flex-1 overflow-y-auto p-6 space-y-4">
+            {% for msg in active_conversation.messages %}
+            {% if msg.role != 'system' %}
+            <div class="flex {% if msg.role == 'user' %}justify-end{% else %}justify-start{% endif %}">
+                <div class="max-w-[70%] px-4 py-3 rounded-2xl text-sm
+                    {% if msg.role == 'user' %}bg-accent text-white rounded-br-md
+                    {% else %}bg-card-bg border border-border-color text-gray-200 rounded-bl-md{% endif %}">
+                    {{ msg.content }}
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <!-- Input -->
+        <div class="p-4 border-t border-border-color">
+            <form id="chat-form" class="flex gap-3">
+                <input type="text" id="chat-input" placeholder="Type your message in Spanish..."
+                       class="flex-1 px-4 py-3 bg-card-bg border border-border-color rounded-xl text-white text-sm focus:outline-none focus:border-accent"
+                       autocomplete="off">
+                <button type="submit" id="btn-send"
+                        class="px-5 py-3 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-xl transition-colors">
+                    Send
+                </button>
+                <button type="button" id="btn-stop" class="hidden px-5 py-3 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-xl transition-colors">
+                    Stop
+                </button>
+            </form>
+        </div>
+        {% else %}
+        <!-- Empty state -->
+        <div class="flex-1 flex items-center justify-center">
+            <div class="text-center">
+                <svg class="w-16 h-16 mx-auto text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                </svg>
+                <h2 class="text-lg font-medium text-white mb-2">Start a conversation</h2>
+                <p class="text-sm text-gray-500 mb-4">Practice your Spanish with an AI tutor</p>
+                <button id="btn-new-chat-empty" class="px-4 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+                    + New Conversation
+                </button>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- New Conversation Modal -->
+<div id="modal-new-chat" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+    <div class="bg-card-bg border border-border-color rounded-xl p-6 w-full max-w-md">
+        <h3 class="text-lg font-medium text-white mb-4">New Conversation</h3>
+        <form method="POST" action="{{ url_for('chat.new_conversation') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="mb-4">
+                <label class="block text-xs text-gray-400 mb-1">Mode</label>
+                <select name="mode" id="mode-select" class="w-full px-3 py-2 bg-main-bg border border-border-color rounded-lg text-white text-sm focus:outline-none focus:border-accent">
+                    <option value="free">Free Conversation</option>
+                    <option value="scenario">Scenario-Based</option>
+                    <option value="deck">Deck Practice</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-xs text-gray-400 mb-1">CEFR Level</label>
+                <select name="cefr_level" class="w-full px-3 py-2 bg-main-bg border border-border-color rounded-lg text-white text-sm focus:outline-none focus:border-accent">
+                    {% for level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] %}
+                    <option value="{{ level }}" {% if current_user.cefr_level == level %}selected{% endif %}>{{ level }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div id="deck-select-group" class="mb-4 hidden">
+                <label class="block text-xs text-gray-400 mb-1">Deck</label>
+                <select name="deck_id" id="deck-select" class="w-full px-3 py-2 bg-main-bg border border-border-color rounded-lg text-white text-sm focus:outline-none focus:border-accent">
+                    <option value="">-- Select a deck --</option>
+                </select>
+            </div>
+
+            <div id="scenario-hint-group" class="mb-4 hidden">
+                <label class="block text-xs text-gray-400 mb-1">Scenario Hint (optional)</label>
+                <input type="text" name="scenario_hint" placeholder="e.g. at the pharmacy, ordering food..."
+                       class="w-full px-3 py-2 bg-main-bg border border-border-color rounded-lg text-white text-sm focus:outline-none focus:border-accent">
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" id="btn-cancel-modal" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors">Cancel</button>
+                <button type="submit" class="px-5 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">Start</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Modal handling
+const modal = document.getElementById('modal-new-chat');
+const openBtns = [document.getElementById('btn-new-chat'), document.getElementById('btn-new-chat-empty')];
+openBtns.forEach(b => b && b.addEventListener('click', () => {
+    modal.classList.remove('hidden');
+    loadDecks();
+}));
+document.getElementById('btn-cancel-modal').addEventListener('click', () => modal.classList.add('hidden'));
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
+
+// Mode-dependent fields
+const modeSelect = document.getElementById('mode-select');
+modeSelect.addEventListener('change', () => {
+    const m = modeSelect.value;
+    document.getElementById('deck-select-group').classList.toggle('hidden', m === 'free');
+    document.getElementById('scenario-hint-group').classList.toggle('hidden', m !== 'scenario');
+});
+
+// Load user's decks via API
+function loadDecks() {
+    fetch('{{ url_for("chat.api_decks") }}')
+        .then(r => r.json())
+        .then(decks => {
+            const sel = document.getElementById('deck-select');
+            sel.innerHTML = '<option value="">-- Select a deck --</option>';
+            decks.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d.id;
+                opt.textContent = d.language + ' / ' + d.name;
+                sel.appendChild(opt);
+            });
+        });
+}
+
+{% if active_conversation %}
+// Chat messaging
+const messagesDiv = document.getElementById('messages');
+const chatForm = document.getElementById('chat-form');
+const chatInput = document.getElementById('chat-input');
+const btnSend = document.getElementById('btn-send');
+const btnStop = document.getElementById('btn-stop');
+let abortController = null;
+
+messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+chatForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    // Append user bubble
+    appendMessage('user', text);
+    chatInput.value = '';
+    btnSend.classList.add('hidden');
+    btnStop.classList.remove('hidden');
+
+    // Create assistant bubble placeholder
+    const assistantBubble = appendMessage('assistant', '');
+    abortController = new AbortController();
+
+    try {
+        const resp = await fetch('{{ url_for("chat.stream", conversation_id=active_conversation.id) }}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token() }}'},
+            body: JSON.stringify({message: text}),
+            signal: abortController.signal,
+        });
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullText = '';
+
+        while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, {stream: true});
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                const data = JSON.parse(line.slice(6));
+                if (data.token) {
+                    fullText += data.token;
+                    assistantBubble.textContent = fullText;
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }
+                if (data.error) {
+                    assistantBubble.textContent = '⚠️ ' + data.error;
+                }
+            }
+        }
+    } catch (err) {
+        if (err.name !== 'AbortError') {
+            assistantBubble.textContent = '⚠️ Connection error';
+        }
+    }
+    btnSend.classList.remove('hidden');
+    btnStop.classList.add('hidden');
+    abortController = null;
+});
+
+btnStop.addEventListener('click', () => { if (abortController) abortController.abort(); });
+
+function appendMessage(role, text) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'flex ' + (role === 'user' ? 'justify-end' : 'justify-start');
+    const bubble = document.createElement('div');
+    bubble.className = 'max-w-[70%] px-4 py-3 rounded-2xl text-sm ' +
+        (role === 'user'
+            ? 'bg-accent text-white rounded-br-md'
+            : 'bg-card-bg border border-border-color text-gray-200 rounded-bl-md');
+    bubble.textContent = text;
+    wrapper.appendChild(bubble);
+    messagesDiv.appendChild(wrapper);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    return bubble;
+}
+{% endif %}
+</script>
+{% endblock %}

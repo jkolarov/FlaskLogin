@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}{{ language.name }}{% endblock %}
+{% block breadcrumb %}{{ language.name }}{% endblock %}
+
+{% block content %}
+<!-- Back Link -->
+<a href="{{ url_for('cards.index') }}" class="inline-flex items-center text-sm text-gray-400 hover:text-white mb-6 transition-colors">
+    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+    </svg>
+    Back to Languages
+</a>
+
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-semibold text-white">{{ language.name }}</h1>
+        <p class="text-sm text-gray-500 mt-1">Manage decks for {{ language.name }}</p>
+    </div>
+    <div class="mt-4 sm:mt-0 flex items-center space-x-3">
+        <span class="text-sm text-gray-400">{{ decks|length }} deck{{ 's' if decks|length != 1 else '' }}</span>
+        <a href="{{ url_for('cards.edit_language', language_id=language.id) }}" class="flex items-center px-4 py-2 bg-card-bg border border-border-color hover:border-gray-500 text-gray-300 hover:text-white text-sm font-medium rounded-lg transition-colors">
+            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+            Edit Language
+        </a>
+        <a href="{{ url_for('cards.create_deck', language_id=language.id) }}" class="flex items-center px-4 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+            </svg>
+            Create Deck
+        </a>
+    </div>
+</div>
+
+{% if decks %}
+<!-- Decks Table -->
+<div class="bg-card-bg border border-border-color rounded-xl overflow-hidden">
+    <div class="px-6 py-4 border-b border-border-color">
+        <h3 class="text-sm font-medium text-white">Decks in {{ language.name }}</h3>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead>
+                <tr class="text-left text-xs text-gray-500 uppercase tracking-wider bg-main-bg/50">
+                    <th class="px-6 py-3 font-medium">Deck</th>
+                    <th class="px-6 py-3 font-medium">Cards</th>
+                    <th class="px-6 py-3 font-medium">Status</th>
+                    <th class="px-6 py-3 font-medium">Created</th>
+                    <th class="px-6 py-3 font-medium text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="text-sm divide-y divide-border-color">
+                {% for deck in decks %}
+                <tr class="hover:bg-main-bg/30 transition-colors">
+                    <td class="px-6 py-4">
+                        <a href="{{ url_for('cards.deck_detail', deck_id=deck.id) }}" class="text-white font-medium hover:text-accent transition-colors">
+                            {{ deck.name }}
+                        </a>
+                        {% if deck.description %}
+                        <p class="text-xs text-gray-500 mt-1">{{ deck.description[:80] }}{{ '...' if deck.description|length > 80 else '' }}</p>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/20 text-blue-400">
+                            {{ deck.cards.count() }} card{{ 's' if deck.cards.count() != 1 else '' }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        {% if deck.is_public %}
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-accent/20 text-accent">
+                            <span class="w-1.5 h-1.5 bg-accent rounded-full mr-1.5"></span>
+                            Public
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-700 text-gray-300">
+                            <span class="w-1.5 h-1.5 bg-gray-400 rounded-full mr-1.5"></span>
+                            Private
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-gray-400">
+                        {{ deck.created_at.strftime('%b %d, %Y') if deck.created_at else 'N/A' }}
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center justify-end space-x-2">
+                            <a href="{{ url_for('cards.deck_detail', deck_id=deck.id) }}" class="p-2 text-gray-400 hover:text-white hover:bg-main-bg rounded-lg transition-colors" title="View Cards">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                            </a>
+                            <a href="{{ url_for('cards.edit_deck', deck_id=deck.id) }}" class="p-2 text-gray-400 hover:text-white hover:bg-main-bg rounded-lg transition-colors" title="Edit">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                </svg>
+                            </a>
+                            <form action="{{ url_for('cards.delete_deck', deck_id=deck.id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure? This will delete all cards in this deck.');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" title="Delete">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<!-- Empty State -->
+<div class="bg-card-bg border border-border-color rounded-xl p-12 text-center">
+    <svg class="w-12 h-12 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+    </svg>
+    <h3 class="text-lg font-medium text-white mb-2">No decks yet</h3>
+    <p class="text-sm text-gray-400 mb-6">Create your first deck to start adding flash cards.</p>
+    <a href="{{ url_for('cards.create_deck', language_id=language.id) }}" class="inline-flex items-center px-4 py-2 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg transition-colors">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+        </svg>
+        Create Deck
+    </a>
+</div>
+{% endif %}
+{% endblock %}
